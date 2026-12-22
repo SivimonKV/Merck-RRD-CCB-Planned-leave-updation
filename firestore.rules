@@ -1,0 +1,388 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTeam(teamId) {
+      return teamId is string && teamId in ['uipath', 'oracle', 'rrd', 'onboarding', 'ccb'];
+    }
+
+    function isValidMonth(month) {
+      return month is string && month.size() == 7 && month.matches('^\\d{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidDate(dateStr) {
+      return dateStr is string && dateStr.size() == 10 && dateStr.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+    }
+
+    function isValidTimeHHMM(t) {
+      return t is string && t.size() == 5 && t.matches('^([01]\\d|2[0-3]):[0-5]\\d$');
+    }
+
+    function hasSettings() {
+      return exists(/databases/$(database)/documents/settings/global);
+    }
+
+    function getSettings() {
+      return get(/databases/$(database)/documents/settings/global).data;
+    }
+
+    function isWindowOpen() {
+      return !hasSettings() ||
+        !getSettings().enforceBookingWindow ||
+        (request.time >= getSettings().windowOpenAt && request.time <= getSettings().windowCloseAt);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidDateList(dates, maxLen) {
+      return dates is list &&
+        dates.size() >= 1 &&
+        dates.size() <= maxLen &&
+        isValidDate(dates[0]) &&
+        (dates.size() < 2 || isValidDate(dates[1])) &&
+        (dates.size() < 3 || isValidDate(dates[2])) &&
+        (dates.size() < 4 || isValidDate(dates[3]));
+    }
+
+    function isValidAuditDateList(dates) {
+      return dates is list &&
+        dates.size() <= 4 &&
+        (dates.size() == 0 || (
+          isValidDate(dates[0]) &&
+          (dates.size() < 2 || isValidDate(dates[1])) &&
+          (dates.size() < 3 || isValidDate(dates[2])) &&
+          (dates.size() < 4 || isValidDate(dates[3]))
+        ));
+    }
+
+    function isValidDirectoryEmployee(data) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'employeeCode', 'teamId', 'role', 'isSample', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'uid', 'name', 'employeeCode', 'teamId', 'role', 'isSample', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.employeeCode is string && data.employeeCode.size() <= 24 &&
+        isValidTeam(data.teamId) &&
+        data.role in ['employee', 'lead'] &&
+        data.isSample is bool &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'targetMonth', 'openDayOfPrevMonth', 'openTimeIST', 'deadlineDate', 'deadlineTimeIST',
+          'windowOpenAt', 'windowCloseAt', 'normalDaysLimit', 'threeDayExceptionSlots',
+          'fourDayExceptionSlots', 'allowEmployeeCancel', 'allowCancelAfterApproval',
+          'enforceBookingWindow', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'targetMonth', 'openDayOfPrevMonth', 'openTimeIST', 'deadlineDate', 'deadlineTimeIST',
+          'windowOpenAt', 'windowCloseAt', 'normalDaysLimit', 'threeDayExceptionSlots',
+          'fourDayExceptionSlots', 'allowEmployeeCancel', 'allowCancelAfterApproval',
+          'enforceBookingWindow', 'updatedByUid', 'updatedAt'
+        ]) &&
+        isValidMonth(data.targetMonth) &&
+        data.openDayOfPrevMonth is int && data.openDayOfPrevMonth >= 1 && data.openDayOfPrevMonth <= 28 &&
+        isValidTimeHHMM(data.openTimeIST) &&
+        isValidDate(data.deadlineDate) &&
+        isValidTimeHHMM(data.deadlineTimeIST) &&
+        data.windowOpenAt is timestamp &&
+        data.windowCloseAt is timestamp &&
+        data.normalDaysLimit is int && data.normalDaysLimit >= 1 && data.normalDaysLimit <= 4 &&
+        data.threeDayExceptionSlots is int && data.threeDayExceptionSlots >= 0 && data.threeDayExceptionSlots <= 20 &&
+        data.fourDayExceptionSlots is int && data.fourDayExceptionSlots >= 0 && data.fourDayExceptionSlots <= 20 &&
+        data.allowEmployeeCancel is bool &&
+        data.allowCancelAfterApproval is bool &&
+        data.enforceBookingWindow is bool &&
+        isValidId(data.updatedByUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'id', 'employeeId', 'employeeUid', 'bookedByUid', 'employeeName', 'teamId',
+          'targetMonth', 'dates', 'dayCount', 'requestType', 'status', 'reason',
+          'decisionNote', 'decidedByUid', 'decidedByName', 'isSample', 'submittedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeId', 'employeeUid', 'bookedByUid', 'employeeName', 'teamId',
+          'targetMonth', 'dates', 'dayCount', 'requestType', 'status', 'reason',
+          'decisionNote', 'decidedByUid', 'decidedByName', 'isSample', 'submittedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.employeeId) &&
+        isValidId(data.employeeUid) &&
+        isValidId(data.bookedByUid) &&
+        data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 80 &&
+        isValidTeam(data.teamId) &&
+        isValidMonth(data.targetMonth) &&
+        isValidDateList(data.dates, 4) &&
+        data.dayCount is int && data.dayCount == data.dates.size() &&
+        data.requestType in ['normal', 'exception'] &&
+        data.status in ['Reserved', 'Approved', 'Rejected', 'Cancelled'] &&
+        data.reason is string && data.reason.size() <= 300 &&
+        data.decisionNote is string && data.decisionNote.size() <= 300 &&
+        data.decidedByUid is string && data.decidedByUid.size() <= 128 &&
+        data.decidedByName is string && data.decidedByName.size() <= 80 &&
+        data.isSample is bool &&
+        data.submittedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSlot(data) {
+      return data.keys().hasAll([
+          'id', 'teamId', 'date', 'month', 'bookingId', 'employeeId',
+          'employeeUid', 'bookedByUid', 'employeeName', 'status', 'isSample', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'teamId', 'date', 'month', 'bookingId', 'employeeId',
+          'employeeUid', 'bookedByUid', 'employeeName', 'status', 'isSample', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidTeam(data.teamId) &&
+        isValidDate(data.date) &&
+        isValidMonth(data.month) &&
+        data.id == data.teamId + '_' + data.date &&
+        isValidId(data.bookingId) &&
+        isValidId(data.employeeId) &&
+        isValidId(data.employeeUid) &&
+        isValidId(data.bookedByUid) &&
+        data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 80 &&
+        data.status in ['Reserved', 'Approved'] &&
+        data.isSample is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUsage(data) {
+      return data.keys().hasAll([
+          'id', 'employeeId', 'employeeUid', 'bookedByUid', 'teamId', 'month', 'bookedDates', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'employeeId', 'employeeUid', 'bookedByUid', 'teamId', 'month', 'bookedDates', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.employeeId) &&
+        isValidId(data.employeeUid) &&
+        isValidId(data.bookedByUid) &&
+        isValidTeam(data.teamId) &&
+        isValidMonth(data.month) &&
+        data.id == data.employeeId + '_' + data.month &&
+        data.bookedDates is list && data.bookedDates.size() <= 4 &&
+        (data.bookedDates.size() == 0 || isValidDate(data.bookedDates[0])) &&
+        (data.bookedDates.size() < 2 || isValidDate(data.bookedDates[1])) &&
+        (data.bookedDates.size() < 3 || isValidDate(data.bookedDates[2])) &&
+        (data.bookedDates.size() < 4 || isValidDate(data.bookedDates[3])) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'bookingId', 'action', 'actorUid', 'actorName', 'employeeName',
+          'teamId', 'month', 'dates', 'summary', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookingId', 'action', 'actorUid', 'actorName', 'employeeName',
+          'teamId', 'month', 'dates', 'summary', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.bookingId is string && data.bookingId.size() <= 128 &&
+        data.action in ['created', 'exception_requested', 'approved', 'rejected', 'cancelled', 'settings_updated', 'sample_seeded', 'cleared_all', 'leadership_transferred'] &&
+        isValidId(data.actorUid) &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80 &&
+        data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 80 &&
+        data.teamId in ['uipath', 'oracle', 'rrd', 'onboarding', 'ccb', 'all'] &&
+        isValidMonth(data.month) &&
+        isValidAuditDateList(data.dates) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLeadAccess(data) {
+      return data.keys().hasAll(['leadName', 'passcodeHash', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['leadName', 'passcodeHash', 'updatedBy', 'updatedAt']) &&
+        data.leadName is string && data.leadName.size() >= 1 && data.leadName.size() <= 80 &&
+        data.passcodeHash is string && data.passcodeHash.size() == 64 && data.passcodeHash.matches('^[a-f0-9]{64}$') &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 80 &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /leadAccess/{docId} (Transferable Lead Handover) ---
+    match /leadAccess/{docId} {
+      allow get: if isValidId(docId) && docId == 'config';
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'config' &&
+        isValidLeadAccess(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && docId == 'config' &&
+        isValidLeadAccess(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['leadName', 'passcodeHash', 'updatedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Sign-in account collections locked (public no-account mode, zero PII) ---
+    match /users/{uid} {
+      allow read, write: if false;
+    }
+
+    match /leads/{uid} {
+      allow read, write: if false;
+    }
+
+    // --- Collection: /directory/{employeeId} (Public Shared Roster, NO PII) ---
+    match /directory/{employeeId} {
+      allow get: if isValidId(employeeId);
+      allow list: if request.query.limit <= 200;
+      allow create: if isValidId(employeeId) &&
+        isValidDirectoryEmployee(incoming()) &&
+        incoming().id == employeeId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(employeeId) &&
+        isValidDirectoryEmployee(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'employeeCode', 'teamId', 'role', 'active', 'updatedAt']);
+      allow delete: if isValidId(employeeId);
+    }
+
+    // --- Collection: /settings/{settingId} ---
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'global';
+      allow list: if false;
+      allow create: if isValidId(settingId) && settingId == 'global' &&
+        isValidSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && settingId == 'global' &&
+        isValidSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'targetMonth', 'openDayOfPrevMonth', 'openTimeIST', 'deadlineDate', 'deadlineTimeIST',
+          'windowOpenAt', 'windowCloseAt', 'normalDaysLimit', 'threeDayExceptionSlots',
+          'fourDayExceptionSlots', 'allowEmployeeCancel', 'allowCancelAfterApproval',
+          'enforceBookingWindow', 'updatedByUid', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // --- Collection: /bookings/{bookingId} ---
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId);
+      allow list: if request.query.limit <= 500;
+      allow create: if isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().id == bookingId &&
+        incoming().submittedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        // Atomic guarantee: every date in the booking MUST have its unique slot lock after commit
+        existsAfter(/databases/$(database)/documents/teamDateSlots/$(incoming().teamId + '_' + incoming().dates[0])) &&
+        (incoming().dates.size() < 2 || existsAfter(/databases/$(database)/documents/teamDateSlots/$(incoming().teamId + '_' + incoming().dates[1]))) &&
+        (incoming().dates.size() < 3 || existsAfter(/databases/$(database)/documents/teamDateSlots/$(incoming().teamId + '_' + incoming().dates[2]))) &&
+        (incoming().dates.size() < 4 || existsAfter(/databases/$(database)/documents/teamDateSlots/$(incoming().teamId + '_' + incoming().dates[3]))) &&
+        existsAfter(/databases/$(database)/documents/employeeMonthUsage/$(incoming().employeeId + '_' + incoming().targetMonth)) &&
+        (
+          incoming().requestType == 'exception' ||
+          incoming().dayCount <= (hasSettings() ? getSettings().normalDaysLimit : 2)
+        ) &&
+        (
+          (incoming().isSample == true && incoming().status in ['Reserved', 'Approved']) ||
+          (incoming().isSample == false && incoming().status == 'Reserved' && isWindowOpen())
+        );
+
+      allow update: if isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().employeeUid == existing().employeeUid &&
+        incoming().bookedByUid == existing().bookedByUid &&
+        incoming().employeeName == existing().employeeName &&
+        incoming().teamId == existing().teamId &&
+        incoming().targetMonth == existing().targetMonth &&
+        incoming().dates == existing().dates &&
+        incoming().dayCount == existing().dayCount &&
+        incoming().requestType == existing().requestType &&
+        incoming().isSample == existing().isSample &&
+        incoming().reason == existing().reason &&
+        incoming().submittedAt == existing().submittedAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decisionNote', 'decidedByUid', 'decidedByName', 'updatedAt']) &&
+        existing().status in ['Reserved', 'Approved'] &&
+        (
+          (existing().status == 'Reserved' && incoming().status == 'Approved') ||
+          incoming().status in ['Rejected', 'Cancelled']
+        );
+
+      allow delete: if isValidId(bookingId);
+    }
+
+    // --- Collection: /teamDateSlots/{slotId} (Atomic Uniqueness Lock) ---
+    match /teamDateSlots/{slotId} {
+      allow get: if isValidId(slotId);
+      allow list: if request.query.limit <= 500;
+      allow create: if isValidId(slotId) &&
+        isValidSlot(incoming()) &&
+        incoming().id == slotId &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        (incoming().status == 'Reserved' || (incoming().isSample == true && incoming().status == 'Approved'));
+      allow update: if isValidId(slotId) &&
+        isValidSlot(incoming()) &&
+        existing().status == 'Reserved' &&
+        incoming().status == 'Approved' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(slotId);
+    }
+
+    // --- Collection: /employeeMonthUsage/{usageId} (Atomic Monthly Quota Lock) ---
+    match /employeeMonthUsage/{usageId} {
+      allow get: if isValidId(usageId);
+      allow list: if request.query.limit <= 500;
+      allow create: if isValidId(usageId) &&
+        isValidUsage(incoming()) &&
+        incoming().id == usageId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(usageId) &&
+        isValidUsage(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().employeeUid == existing().employeeUid &&
+        incoming().teamId == existing().teamId &&
+        incoming().month == existing().month &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['bookedDates', 'bookedByUid', 'updatedAt']);
+      allow delete: if isValidId(usageId);
+    }
+
+    // --- Collection: /auditLogs/{logId} (Immutable History) ---
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if request.query.limit <= 200;
+      allow create: if isValidId(logId) &&
+        isValidAuditLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

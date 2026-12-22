@@ -1,0 +1,506 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile (Private PII)",
+      "description": "Private user account record storing email and linked employee metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamId": {
+          "type": "string",
+          "enum": ["uipath", "oracle", "rrd", "onboarding", "ccb"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["employee", "lead"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "employeeId", "teamId", "role", "createdAt", "updatedAt"]
+    },
+    "DirectoryEmployee": {
+      "title": "Directory Employee (Shared, No PII)",
+      "description": "Public roster identity for employees and sample test personas without email/phone PII.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "employeeCode": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "teamId": {
+          "type": "string",
+          "enum": ["uipath", "oracle", "rrd", "onboarding", "ccb"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["employee", "lead"]
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "uid", "name", "employeeCode", "teamId", "role", "isSample", "active", "createdAt", "updatedAt"]
+    },
+    "BookingSettings": {
+      "title": "Global Booking Settings",
+      "description": "Monthly booking window, exception quotas, and cancellation policy controlled by the lead.",
+      "type": "object",
+      "properties": {
+        "targetMonth": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "openDayOfPrevMonth": {
+          "type": "number"
+        },
+        "openTimeIST": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "deadlineDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "deadlineTimeIST": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "windowOpenAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "windowCloseAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "normalDaysLimit": {
+          "type": "number"
+        },
+        "threeDayExceptionSlots": {
+          "type": "number"
+        },
+        "fourDayExceptionSlots": {
+          "type": "number"
+        },
+        "allowEmployeeCancel": {
+          "type": "boolean"
+        },
+        "allowCancelAfterApproval": {
+          "type": "boolean"
+        },
+        "enforceBookingWindow": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "targetMonth",
+        "openDayOfPrevMonth",
+        "openTimeIST",
+        "deadlineDate",
+        "deadlineTimeIST",
+        "windowOpenAt",
+        "windowCloseAt",
+        "normalDaysLimit",
+        "threeDayExceptionSlots",
+        "fourDayExceptionSlots",
+        "allowEmployeeCancel",
+        "allowCancelAfterApproval",
+        "enforceBookingWindow",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "LeaveBooking": {
+      "title": "Leave Booking",
+      "description": "Planned leave request or exception request submitted by an employee.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "teamId": {
+          "type": "string",
+          "enum": ["uipath", "oracle", "rrd", "onboarding", "ccb"]
+        },
+        "targetMonth": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "dates": {
+          "type": "array"
+        },
+        "dayCount": {
+          "type": "number"
+        },
+        "requestType": {
+          "type": "string",
+          "enum": ["normal", "exception"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Reserved", "Approved", "Rejected", "Cancelled"]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "decisionNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "decidedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "decidedByName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "employeeId",
+        "employeeUid",
+        "bookedByUid",
+        "employeeName",
+        "teamId",
+        "targetMonth",
+        "dates",
+        "dayCount",
+        "requestType",
+        "status",
+        "reason",
+        "decisionNote",
+        "decidedByUid",
+        "decidedByName",
+        "isSample",
+        "submittedAt",
+        "updatedAt"
+      ]
+    },
+    "TeamDateSlot": {
+      "title": "Team Date Slot Lock",
+      "description": "Atomic unique lock enforcing at most one active booking per team and calendar date.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(uipath|oracle|rrd|onboarding|ccb)_\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "teamId": {
+          "type": "string",
+          "enum": ["uipath", "oracle", "rrd", "onboarding", "ccb"]
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "bookingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Reserved", "Approved"]
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "teamId",
+        "date",
+        "month",
+        "bookingId",
+        "employeeId",
+        "employeeUid",
+        "bookedByUid",
+        "employeeName",
+        "status",
+        "isSample",
+        "createdAt"
+      ]
+    },
+    "EmployeeMonthUsage": {
+      "title": "Employee Monthly Quota Tracker",
+      "description": "Atomic per-employee monthly booked dates tracker used inside transactions to enforce 2-day normal cap and 4-day exception cap.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 140,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamId": {
+          "type": "string",
+          "enum": ["uipath", "oracle", "rrd", "onboarding", "ccb"]
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "bookedDates": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "employeeId", "employeeUid", "bookedByUid", "teamId", "month", "bookedDates", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "Immutable Audit Log Entry",
+      "description": "History of all leave bookings, approvals, rejections, cancellations, and setting changes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookingId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "action": {
+          "type": "string",
+          "enum": ["created", "exception_requested", "approved", "rejected", "cancelled", "settings_updated", "sample_seeded", "cleared_all", "leadership_transferred"]
+        },
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actorName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "employeeName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "teamId": {
+          "type": "string",
+          "enum": ["uipath", "oracle", "rrd", "onboarding", "ccb", "all"]
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "dates": {
+          "type": "array"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "bookingId", "action", "actorUid", "actorName", "employeeName", "teamId", "month", "dates", "summary", "createdAt"]
+    },
+    "LeadGrant": {
+      "title": "Lead Role Grant",
+      "description": "Trusted marker document granting Lead dashboard and approval permissions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "LeadAccessConfig": {
+      "title": "Lead Access Configuration",
+      "description": "Stores the current team lead display name and SHA-256 passcode hash for transferable leadership.",
+      "type": "object",
+      "properties": {
+        "leadName": { "type": "string", "maxLength": 80 },
+        "passcodeHash": { "type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "updatedBy": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leadName", "passcodeHash", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user accounts and email addresses (PII isolated)."
+    },
+    "/directory/{employeeId}": {
+      "schema": { "$ref": "DirectoryEmployee" },
+      "description": "Shared team directory without PII."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "BookingSettings" },
+      "description": "Global monthly booking configuration (document id: global)."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "LeaveBooking" },
+      "description": "Active and historical leave bookings across all four teams."
+    },
+    "/teamDateSlots/{slotId}": {
+      "schema": { "$ref": "TeamDateSlot" },
+      "description": "Atomic unique reservation locks keyed by {teamId}_{YYYY-MM-DD}."
+    },
+    "/employeeMonthUsage/{usageId}": {
+      "schema": { "$ref": "EmployeeMonthUsage" },
+      "description": "Atomic monthly leave quota tracker keyed by {employeeId}_{YYYY-MM}."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "AuditLog" },
+      "description": "Immutable history of bookings, approvals, rejections, cancellations, and config changes."
+    },
+    "/leads/{uid}": {
+      "schema": { "$ref": "LeadGrant" },
+      "description": "Unused legacy collection (locked)."
+    },
+    "/leadAccess/{docId}": {
+      "schema": { "$ref": "LeadAccessConfig" },
+      "description": "Current team lead name and hashed passcode for transferable leadership."
+    }
+  }
+}
